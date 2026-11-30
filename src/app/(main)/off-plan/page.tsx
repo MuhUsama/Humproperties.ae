@@ -49,7 +49,7 @@ export default function OffPlanPage() {
   const activeDev = developers.find((d) => d.id === activeId) || withProjects[0] || null;
   const activeProjects = activeDev ? projects.filter((p) => p.developerId === activeDev.id) : [];
 
-  // Desktop: size the project photos so the cards end at the bottom of the screen, under the
+  // Desktop: size the project cards so they end at the bottom of the screen, under the
   // developer row. Measured from the real layout, so it fits any screen height with no gap.
   const [photoHeight, setPhotoHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -58,11 +58,12 @@ export default function OffPlanPage() {
       const photo = section?.querySelector<HTMLElement>("[data-card-photo]");
       const card = photo?.parentElement;
       if (!section || !photo || !card || window.innerWidth < 1024) return setPhotoHeight(null);
-      const cardTop = card.getBoundingClientRect().top + window.scrollY;
-      // A lone card has its details beside the photo, so only the photo sets its height
-      const sideBySide = getComputedStyle(card).flexDirection === "row";
-      const rest = sideBySide ? 0 : card.offsetHeight - photo.offsetHeight;
-      setPhotoHeight(Math.max(sideBySide ? 220 : 160, Math.round(window.innerHeight - 24 - cardTop - rest)));
+      // offsetTop, not getBoundingClientRect: the fade-in animation moves the card while we measure
+      let cardTop = 0;
+      for (let el: HTMLElement | null = card; el; el = el.offsetParent as HTMLElement | null) cardTop += el.offsetTop;
+      // On desktop the name and figures sit over the photo, so the photo is the whole card
+      const rest = card.offsetHeight - photo.offsetHeight;
+      setPhotoHeight(Math.max(220, Math.round(window.innerHeight - 24 - cardTop - rest)));
     };
     measure();
     window.addEventListener("resize", measure);
@@ -266,7 +267,8 @@ function DeveloperCarousel({
       <div
         ref={trackRef}
         className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 sm:-mx-1.5"
-        // Desktop shows up to 7 developers in a row; with fewer, the tiles widen to fill the row
+        // Desktop shows up to 7 developers in a row; with fewer, the tiles widen to fill the row.
+        // The developer whose projects are showing gets a double-width tile.
         style={{ "--dev-cols": Math.min(7, developers.length) } as React.CSSProperties}
       >
         {developers.map((dev) => (
@@ -277,10 +279,10 @@ function DeveloperCarousel({
             onClick={() => onSelect(dev)}
             aria-label={`Show ${dev.name} projects`}
             aria-pressed={dev.id === activeId}
-            className="group relative flex-shrink-0 basis-[38%] sm:basis-1/3 lg:basis-[calc(100%/var(--dev-cols))] snap-start px-1 sm:px-1.5 text-left"
+            className={`group relative flex-shrink-0 basis-[38%] sm:basis-1/3 snap-start px-1 sm:px-1.5 text-left transition-[flex-basis] duration-700 ${dev.id === activeId ? "lg:basis-[calc(200%/(var(--dev-cols)+1))]" : "lg:basis-[calc(100%/(var(--dev-cols)+1))]"}`}
           >
-            {/* On desktop the tiles are short so the projects below get most of the screen */}
-            <div className="relative aspect-[4/3] sm:aspect-square lg:aspect-auto lg:h-[clamp(96px,14svh,140px)] overflow-hidden bg-brand-black">
+            {/* Desktop: tall tiles that still leave the project cards room to end on the same screen */}
+            <div className="relative aspect-[4/3] sm:aspect-square lg:aspect-auto lg:h-[clamp(120px,42svh_-_110px,310px)] overflow-hidden bg-brand-black">
               {dev.coverImage && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -291,13 +293,16 @@ function DeveloperCarousel({
               )}
               <div
                 className={`absolute inset-0 transition-colors duration-500 ${
-                  dev.id === activeId ? "bg-black/50" : "bg-black/70 group-hover:bg-black/60"
+                  dev.id === activeId ? "bg-black/50 lg:bg-gradient-to-t lg:from-black/80 lg:via-black/30 lg:to-black/20" : "bg-black/70 group-hover:bg-black/60"
                 }`}
               />
               <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-6 md:p-8 lg:p-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={dev.logo} alt={dev.name} className="max-w-full max-h-[45%] object-contain brightness-0 invert" />
+                <img src={dev.logo} alt={dev.name} className="max-w-full max-h-[45%] lg:max-h-[38%] lg:max-w-[78%] object-contain brightness-0 invert" />
               </div>
+              {dev.id === activeId && (
+                <span className="hidden lg:block absolute left-5 bottom-4 text-[10px] font-semibold uppercase tracking-[0.25em] text-white/85">Now showing</span>
+              )}
               {/* Gold bar under the developer whose projects are showing */}
               <span
                 className={`absolute left-0 bottom-0 h-1 w-full bg-brand-gold origin-left transition-transform duration-500 ${

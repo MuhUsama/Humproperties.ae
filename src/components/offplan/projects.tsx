@@ -136,40 +136,30 @@ export function Slider({
 // Card widths for a row of `count` cards: when there are fewer cards than fit in a row,
 // they widen to fill it, so the row never ends in an empty gap.
 function cardSizing(count: number) {
-  // A lone card on a wide screen sits photo-left, details-right instead of becoming one huge photo
-  if (count <= 1)
-    return {
-      width: "basis-full",
-      card: "lg:flex-row",
-      photo: "aspect-[4/3] sm:aspect-[16/9] lg:aspect-[2/1] lg:w-2/3 lg:flex-shrink-0",
-      body: "lg:p-10 lg:justify-center lg:[&>*]:mt-0",
-    };
-  if (count === 2) return { width: "basis-[85%] sm:basis-1/2", card: "", photo: "aspect-[4/3] lg:aspect-[16/9]", body: "" };
-  if (count === 3) return { width: "basis-[85%] sm:basis-1/2 lg:basis-1/3", card: "", photo: "aspect-[4/3]", body: "" };
-  return { width: "basis-[85%] sm:basis-1/2 lg:basis-1/3 xl:basis-1/4", card: "", photo: "aspect-[4/3]", body: "" };
+  if (count <= 1) return { width: "basis-full", photo: "aspect-[4/3] sm:aspect-[16/9]" };
+  if (count === 2) return { width: "basis-[85%] sm:basis-1/2", photo: "aspect-[4/3] lg:aspect-[16/9]" };
+  if (count === 3) return { width: "basis-[85%] sm:basis-1/2 lg:basis-1/3", photo: "aspect-[4/3]" };
+  return { width: "basis-[85%] sm:basis-1/2 lg:basis-1/3 xl:basis-1/4", photo: "aspect-[4/3]" };
 }
 
-// Card used in the developer rows on /off-plan. Only filled-in details are shown.
+// Card used under the developer row on /off-plan. Only filled-in details are shown.
 // `count` is how many cards share the row (defaults to a full row of 4).
+// Phones and tablets: details on white under the photo. Desktop: the photo is the whole card and
+// the name and figures sit over a dark fade at its bottom, so the card can be big and still fit.
 export function ProjectCard({ project, href, count = 4 }: { project: OffPlanProject; href: string; count?: number }) {
   const sizing = cardSizing(count);
-  // On desktop the photo height comes from the page (--photo-h), which measures the space left
-  // under the developer row so the whole card (photo, name, figures) ends at the bottom of the screen.
-  const fitPhoto = "lg:aspect-auto lg:h-[var(--photo-h,320px)]";
-  const tag = project.discount;
   const stats = [
     project.startingPrice && { value: project.startingPrice, label: "Starting price" },
     project.handover && { value: project.handover, label: "Handover" },
     project.propertyTypes && { value: project.propertyTypes, label: project.bedrooms || "Property type" },
-].filter(Boolean) as { value: string; label: string }[];
+  ].filter(Boolean) as { value: string; label: string }[];
 
   return (
-    <Link
-      href={href}
-      className={`group flex-shrink-0 ${sizing.width} snap-start px-2`}
-    >
-      <div className={`bg-white h-full flex flex-col ${sizing.card} border border-gray-100 hover:shadow-xl transition-shadow duration-300`}>
-        <div data-card-photo className={`relative ${sizing.photo} ${fitPhoto} overflow-hidden bg-brand-black`}>
+    <Link href={href} className={`group flex-shrink-0 ${sizing.width} snap-start px-2`}>
+      <div className="relative bg-white h-full flex flex-col border border-gray-100 lg:border-0 hover:shadow-xl transition-shadow duration-300">
+        {/* On desktop the photo height comes from the page (--photo-h), which measures the space left
+            under the developer row so the card ends at the bottom of the screen. */}
+        <div data-card-photo className={`relative ${sizing.photo} lg:aspect-auto lg:h-[var(--photo-h,420px)] overflow-hidden bg-brand-black`}>
           {project.coverImage && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -178,28 +168,34 @@ export function ProjectCard({ project, href, count = 4 }: { project: OffPlanProj
               className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
           )}
-          {tag && (
+          {/* Desktop: a strong dark fade behind the text, so it reads on bright and busy photos alike */}
+          <div className="hidden lg:block absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.92)_0%,rgba(0,0,0,0.78)_30%,rgba(0,0,0,0.35)_58%,rgba(0,0,0,0)_80%)]" />
+          {project.discount && (
             <span className="absolute top-4 left-4 bg-brand-gold text-brand-black text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-1.5">
-              {tag}
+              {project.discount}
             </span>
           )}
         </div>
-        <div className={`p-5 lg:p-4 flex-1 flex flex-col gap-4 lg:gap-2 ${sizing.body}`}>
+        <div className="p-5 flex-1 flex flex-col gap-4 lg:absolute lg:inset-x-0 lg:bottom-0 lg:p-6 lg:gap-0 lg:[text-shadow:0_1px_4px_rgba(0,0,0,0.7)]">
           <div>
-          <h3 className="font-serif text-2xl text-brand-black leading-tight">{project.name}</h3>
-          {project.location && <p className="text-xs text-gray-500 mt-1">{project.location}</p>}
+            <h3 className="font-serif text-2xl lg:text-3xl text-brand-black lg:text-white leading-tight">{project.name}</h3>
+            {project.location && (
+              <p className="text-xs text-gray-500 mt-1 lg:text-white/90 lg:uppercase lg:tracking-[0.18em]">{project.location}</p>
+            )}
           </div>
           {stats.length > 0 && (
-            <div className="flex justify-between gap-4 mt-auto pt-4 lg:pt-3 border-t border-gray-100">
+            <div className="flex justify-between gap-4 mt-auto pt-4 border-t border-gray-100 lg:mt-4 lg:pt-3 lg:border-white/30">
               {stats.slice(0, 2).map((s, i) => (
                 <div key={s.label} className={i === 1 ? "text-right" : ""}>
-                  <div className="text-sm font-semibold text-brand-black">{s.value}</div>
-                  <div className="text-[11px] text-gray-500">{s.label}</div>
+                  <div className="text-sm lg:text-base font-semibold text-brand-black lg:text-white">{s.value}</div>
+                  <div className="text-[11px] text-gray-500 lg:text-white/80">{s.label}</div>
                 </div>
               ))}
             </div>
           )}
         </div>
+        {/* Gold line along the bottom on hover */}
+        <span className="hidden lg:block absolute left-0 bottom-0 h-1 w-0 bg-brand-gold transition-all duration-500 group-hover:w-full" />
       </div>
     </Link>
   );
