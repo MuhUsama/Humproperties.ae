@@ -23,7 +23,8 @@ import {
   MessageSquare,
   Construction,
   Building2,
-  FolderKanban
+  FolderKanban,
+  Info
 } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -38,6 +39,7 @@ const navItems = [
   { name: "Off Plan Projects", href: "/admin/projects", icon: FolderKanban },
   { name: "Client Leads", href: "/admin/leads", icon: MessageSquare },
   { name: "Site Pages", href: "/admin/pages", icon: Layers },
+  { name: "About Us Page", href: "/admin/about", icon: Info },
   { name: "Under Construction", href: "/admin/under-construction", icon: Construction },
   { name: "FAQs", href: "/admin/faqs", icon: HelpCircle },
   { name: "Blogs", href: "/admin/blogs", icon: BookOpen },
