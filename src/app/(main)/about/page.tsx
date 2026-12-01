@@ -1,7 +1,20 @@
-import React from "react";
+import React, { cache } from "react";
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import AboutHero from "@/components/about/AboutHero";
+import { prisma } from "@/lib/prisma";
+import { ABOUT_CONTENT_KEY, parseAboutContent } from "@/lib/aboutContent";
+
+// About Us content is edited in admin (/admin/about) and saved as one setting.
+const getAboutContent = cache(async () => {
+  try {
+    const row = await prisma.setting.findUnique({ where: { key: ABOUT_CONTENT_KEY } });
+    return parseAboutContent(row?.value);
+  } catch (err) {
+    console.error("Error loading About Us content:", err);
+    return parseAboutContent(null);
+  }
+});
 
 // Lazy load below-the-fold interactive & editorial sections for optimal initial page load performance
 const AboutHeritage = dynamic(() => import("@/components/about/AboutHeritage"), {
@@ -43,25 +56,29 @@ const AboutPhilosophy = dynamic(() => import("@/components/about/AboutPhilosophy
   )
 });
 
-export const metadata: Metadata = {
-  title: "About Us | Mohd. Alfalasi Private Real Estate Advisory Dubai",
-  description: "Learn about Mohd. Alfalasi Real Estate — Dubai's premier private advisory firm for sovereign wealth, institutional acquisitions, and luxury residences."
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await getAboutContent();
+  return {
+    ...(seo.title.trim() ? { title: seo.title } : {}),
+    ...(seo.description.trim() ? { description: seo.description } : {}),
+  };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const content = await getAboutContent();
   return (
     <main className="min-h-screen bg-[#faf9f7] overflow-x-hidden selection:bg-[#d4af37] selection:text-[#101014]">
       {/* 0. Luxury Cinematic Hero (Full Screen) */}
-      <AboutHero />
+      {content.hero.show && <AboutHero content={content.hero} />}
 
       {/* 1. Royal Heritage & Institutional Legacy Section (Full Screen) */}
-      <AboutHeritage />
+      {content.heritage.show && <AboutHeritage content={content.heritage} />}
 
       {/* 2. Executive Leadership & Advisory Index Section (Full Screen) */}
-      <AboutLeadership />
+      {content.founder.show && <AboutLeadership content={content.founder} />}
 
       {/* 3. Private Consultation Suite Section (Full Screen) */}
-      <AboutPhilosophy />
+      {content.values.show && <AboutPhilosophy content={content.values} />}
     </main>
   );
 }
