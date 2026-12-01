@@ -62,9 +62,20 @@ export async function DELETE(request: Request, context: any) {
       where: { id: params.id }
     });
 
-    // Delete associated images from Cloudinary
-    const imageUrls = [deletedListing.image, ...(deletedListing.galleryImages || [])];
-    for (const url of imageUrls) {
+    // Delete associated images from Cloudinary, but keep any image another
+    // listing still uses (a duplicated listing shares its photos with the original).
+    const imageUrls = [...new Set([deletedListing.image, ...(deletedListing.galleryImages || [])].filter(Boolean))];
+    const stillUsed = new Set<string>();
+    if (imageUrls.length) {
+      const others = await prisma.listing.findMany({
+        where: { OR: [{ image: { in: imageUrls } }, { galleryImages: { hasSome: imageUrls } }] },
+        select: { image: true, galleryImages: true },
+      });
+      for (const other of others) {
+        for (const url of [other.image, ...(other.galleryImages || [])]) stillUsed.add(url);
+      }
+    }
+    for (const url of imageUrls.filter((u) => !stillUsed.has(u))) {
       const publicId = url ? getCloudinaryPublicId(url) : null;
       if (publicId) {
         await cloudinary.uploader.destroy(publicId).catch(console.error);
