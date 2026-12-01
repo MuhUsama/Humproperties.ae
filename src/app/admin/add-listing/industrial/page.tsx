@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { UploadCloud, CheckCircle2, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
 import { addWatermarkAndCompress } from "@/lib/imageProcessor";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -8,11 +8,13 @@ import { UnitDetailsFields } from "@/components/admin/UnitDetailsFields";
 import { readUnitDetails, formatAedPrice } from "@/lib/unitDetails";
 import toast from "react-hot-toast";
 import ProjectSelect from "@/components/admin/ProjectSelect";
+import ImageSourcePicker from "@/components/admin/ImageSourcePicker";
 
 export default function AddListingPage() {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null); // cover chosen from the gallery
 
   // Dynamic Fields State
   const propertyType = "Industrial";
@@ -25,7 +27,7 @@ export default function AddListingPage() {
   const [amenities, setAmenities] = useState([{ title: "", desc: "" }]);
   
   // Gallery Files State (minimum 4 to meet 5 total requirement)
-  const [galleryFiles, setGalleryFiles] = useState<{ file: File | null, previewUrl: string | null }[]>([
+  const [galleryFiles, setGalleryFiles] = useState<{ file: File | null, previewUrl: string | null, existingUrl?: string }[]>([
     { file: null, previewUrl: null },
     { file: null, previewUrl: null },
     { file: null, previewUrl: null },
@@ -49,6 +51,7 @@ export default function AddListingPage() {
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       setSelectedFile(file);
+      setCoverUrl(null);
       setPreviewUrl(URL.createObjectURL(file));
     }
   };
@@ -58,9 +61,53 @@ export default function AddListingPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setSelectedFile(file);
+      setCoverUrl(null);
       setPreviewUrl(URL.createObjectURL(file));
     }
   };
+
+  // Clicking an upload area asks "From computer" or "From gallery" (photos already uploaded for other listings)
+  const [pickerTarget, setPickerTarget] = useState<"cover" | number | null>(null);
+  const [galleryUploadIndex, setGalleryUploadIndex] = useState(0);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePickFromComputer = () => {
+    if (pickerTarget === "cover") {
+      coverInputRef.current?.click();
+    } else if (typeof pickerTarget === "number") {
+      setGalleryUploadIndex(pickerTarget);
+      galleryInputRef.current?.click();
+    }
+    setPickerTarget(null);
+  };
+
+  // Gallery photos fill the clicked slot first, then empty slots, then new slots (max 9)
+  const handlePickFromGallery = (urls: string[]) => {
+    if (pickerTarget === "cover") {
+      setCoverUrl(urls[0]);
+      setSelectedFile(null);
+      setPreviewUrl(urls[0]);
+    } else if (typeof pickerTarget === "number") {
+      const next = [...galleryFiles];
+      const queue = [...urls];
+      const place = (i: number) => {
+        const url = queue.shift()!;
+        next[i] = { file: null, previewUrl: url, existingUrl: url };
+      };
+      place(pickerTarget);
+      for (let i = 0; i < next.length && queue.length; i++) if (!next[i].previewUrl) place(i);
+      while (queue.length && next.length < 9) {
+        next.push({ file: null, previewUrl: null });
+        place(next.length - 1);
+      }
+      setGalleryFiles(next);
+    }
+    setPickerTarget(null);
+  };
+
+  const galleryPickMax = (index: number) =>
+    1 + galleryFiles.filter((g, i) => i !== index && !g.previewUrl).length + (9 - galleryFiles.length);
 
   const handleGalleryFileChange = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     e.preventDefault();
@@ -73,19 +120,20 @@ export default function AddListingPage() {
       };
       setGalleryFiles(newGallery);
     }
+    e.target.value = "";
   };
 
   const [isPublishing, setIsPublishing] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!selectedFile) {
+    if (!selectedFile && !coverUrl) {
       alert("Please upload a cover image to publish this listing.");
       return;
     }
 
     // Enforce 5 images minimum rule
-    const validGalleryFiles = galleryFiles.filter(item => item.file !== null);
+    const validGalleryFiles = galleryFiles.filter(item => item.file !== null || item.existingUrl !== undefined);
     if (validGalleryFiles.length < 4) {
       alert("Please upload at least 4 gallery images (5 images total including cover).");
       return;
@@ -114,17 +162,24 @@ export default function AddListingPage() {
 
     try {
       // 1. Process and Upload Main Cover Image
-      const processedCover = await addWatermarkAndCompress(selectedFile);
-      const coverFormData = new FormData();
-      coverFormData.append("file", processedCover);
-      const uploadRes = await fetch("/api/upload", { method: "POST", body: coverFormData });
-      const uploadData = await uploadRes.json();
-      if (!uploadData.success) throw new Error("Cover image upload failed");
+      //    (a cover chosen from the gallery is already uploaded and watermarked)
+      let coverImageUrl = coverUrl;
+      if (!coverImageUrl && selectedFile) {
+        const processedCover = await addWatermarkAndCompress(selectedFile);
+        const coverFormData = new FormData();
+        coverFormData.append("file", processedCover);
+        const uploadRes = await fetch("/api/upload", { method: "POST", body: coverFormData });
+        const uploadData = await uploadRes.json();
+        if (!uploadData.success) throw new Error("Cover image upload failed");
+        coverImageUrl = uploadData.url;
+      }
 
       // 2. Process and Upload Gallery Images sequentially
       const uploadedGalleryUrls: string[] = [];
       for (const item of validGalleryFiles) {
-        if (item.file) {
+        if (item.existingUrl) {
+          uploadedGalleryUrls.push(item.existingUrl);
+        } else if (item.file) {
           const processedGalleryFile = await addWatermarkAndCompress(item.file);
           const fd = new FormData();
           fd.append("file", processedGalleryFile);
@@ -160,7 +215,7 @@ export default function AddListingPage() {
         sqft,
         directionLink,
         ...unitDetails,
-        image: uploadData.url,
+        image: coverImageUrl,
         overview,
         specifications: specifications.filter(s => s.title.trim() !== ""),
         amenities: amenities.filter(a => a.title.trim() !== ""),
@@ -248,23 +303,26 @@ export default function AddListingPage() {
             </label>
             <div 
               className={`
-                relative w-full h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center transition-all duration-300
+                relative w-full h-64 border-2 border-dashed rounded-2xl cursor-pointer flex flex-col items-center justify-center transition-all duration-300
                 ${dragActive ? "border-brand-gold bg-brand-gold/5 scale-[1.01]" : "border-gray-300 bg-gray-50 hover:bg-gray-100"}
-                ${selectedFile ? "border-solid border-green-500 bg-green-50/30" : ""}
+                ${selectedFile || coverUrl ? "border-solid border-green-500 bg-green-50/30" : ""}
               `}
               onDragEnter={handleDrag}
               onDragLeave={handleDrag}
               onDragOver={handleDrag}
               onDrop={handleDrop}
+              onClick={() => setPickerTarget("cover")}
             >
               <input 
                 type="file" 
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
+                ref={coverInputRef}
+                className="hidden"
                 accept="image/*"
                 onChange={handleChange}
+                onClick={(e) => e.stopPropagation()}
               />
               
-              {!selectedFile ? (
+              {!selectedFile && !coverUrl ? (
                 <>
                   <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4 text-brand-gold">
                     <UploadCloud className="w-8 h-8" />
@@ -273,7 +331,7 @@ export default function AddListingPage() {
                     Drag & Drop your image here
                   </p>
                   <p className="text-sm text-gray-400">
-                    or click to browse from your computer
+                    or click to choose from your computer or the gallery
                   </p>
                 </>
               ) : (
@@ -286,11 +344,13 @@ export default function AddListingPage() {
                     <p className="text-lg font-medium text-brand-black mb-1">File selected!</p>
                     <p className="text-sm text-gray-600 flex items-center font-medium">
                       <ImageIcon className="w-4 h-4 mr-2 text-brand-gold" />
-                      {selectedFile.name}
+                      {selectedFile ? selectedFile.name : "From gallery"}
                     </p>
-                    <p className="text-xs text-gray-500 mt-1 font-mono">
-                      {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                    </p>
+                    {selectedFile && (
+                      <p className="text-xs text-gray-500 mt-1 font-mono">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -491,18 +551,16 @@ export default function AddListingPage() {
                     <>
                       <img src={item.previewUrl} alt={`Preview ${index}`} className="absolute inset-0 w-full h-full object-cover rounded-xl" />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <label className="cursor-pointer bg-white text-brand-black p-2 rounded-full hover:scale-110 transition-transform">
+                        <button type="button" onClick={() => setPickerTarget(index)} className="cursor-pointer bg-white text-brand-black p-2 rounded-full hover:scale-110 transition-transform">
                           <ImageIcon className="w-5 h-5" />
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => handleGalleryFileChange(index, e)} />
-                        </label>
+                        </button>
                       </div>
                     </>
                   ) : (
-                    <label className="cursor-pointer flex flex-col items-center text-gray-400 hover:text-brand-gold w-full h-full justify-center">
+                    <button type="button" onClick={() => setPickerTarget(index)} className="cursor-pointer flex flex-col items-center text-gray-400 hover:text-brand-gold w-full h-full justify-center">
                       <UploadCloud className="w-6 h-6 mb-2" />
                       <span className="text-xs font-semibold">Image {index + 2}</span>
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => handleGalleryFileChange(index, e)} />
-                    </label>
+                    </button>
                   )}
                   {/* Delete Slot Button */}
                   <button 
@@ -520,6 +578,15 @@ export default function AddListingPage() {
                 </div>
               ))}
             </div>
+            <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleGalleryFileChange(galleryUploadIndex, e)} />
+            {pickerTarget !== null && (
+              <ImageSourcePicker
+                max={pickerTarget === "cover" ? 1 : galleryPickMax(pickerTarget)}
+                onClose={() => setPickerTarget(null)}
+                onComputer={handlePickFromComputer}
+                onGallery={handlePickFromGallery}
+              />
+            )}
           </div>
 
           <hr className="border-gray-100" />

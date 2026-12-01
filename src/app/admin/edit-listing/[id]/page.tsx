@@ -8,6 +8,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { UnitDetailsFields } from "@/components/admin/UnitDetailsFields";
 import { readUnitDetails, formatAedPrice } from "@/lib/unitDetails";
 import ProjectSelect from "@/components/admin/ProjectSelect";
+import ImageSourcePicker from "@/components/admin/ImageSourcePicker";
 import { OfficeDetailsFields } from "@/components/admin/OfficeDetailsFields";
 import { isOfficeListing } from "@/lib/officeDetails";
 
@@ -16,6 +17,7 @@ export default function EditListingPage() {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null); // new cover chosen from the gallery
   const [initialData, setInitialData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -105,6 +107,7 @@ export default function EditListingPage() {
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       setSelectedFile(file);
+      setCoverUrl(null);
       setPreviewUrl(URL.createObjectURL(file));
     }
   };
@@ -114,9 +117,53 @@ export default function EditListingPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setSelectedFile(file);
+      setCoverUrl(null);
       setPreviewUrl(URL.createObjectURL(file));
     }
   };
+
+  // Clicking an upload area asks "From computer" or "From gallery" (photos already uploaded for other listings)
+  const [pickerTarget, setPickerTarget] = useState<"cover" | number | null>(null);
+  const [galleryUploadIndex, setGalleryUploadIndex] = useState(0);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePickFromComputer = () => {
+    if (pickerTarget === "cover") {
+      coverInputRef.current?.click();
+    } else if (typeof pickerTarget === "number") {
+      setGalleryUploadIndex(pickerTarget);
+      galleryInputRef.current?.click();
+    }
+    setPickerTarget(null);
+  };
+
+  // Gallery photos fill the clicked slot first, then empty slots, then new slots (max 9)
+  const handlePickFromGallery = (urls: string[]) => {
+    if (pickerTarget === "cover") {
+      setCoverUrl(urls[0]);
+      setSelectedFile(null);
+      setPreviewUrl(urls[0]);
+    } else if (typeof pickerTarget === "number") {
+      const next = [...galleryFiles];
+      const queue = [...urls];
+      const place = (i: number) => {
+        const url = queue.shift()!;
+        next[i] = { file: null, previewUrl: url, existingUrl: url };
+      };
+      place(pickerTarget);
+      for (let i = 0; i < next.length && queue.length; i++) if (!next[i].previewUrl) place(i);
+      while (queue.length && next.length < 9) {
+        next.push({ file: null, previewUrl: null });
+        place(next.length - 1);
+      }
+      setGalleryFiles(next);
+    }
+    setPickerTarget(null);
+  };
+
+  const galleryPickMax = (index: number) =>
+    1 + galleryFiles.filter((g, i) => i !== index && !g.previewUrl).length + (9 - galleryFiles.length);
 
   const handleGalleryFileChange = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     e.preventDefault();
@@ -130,6 +177,7 @@ export default function EditListingPage() {
       };
       setGalleryFiles(newGallery);
     }
+    e.target.value = "";
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -166,7 +214,10 @@ export default function EditListingPage() {
     try {
       let finalImageUrl = initialData.image;
 
-      if (selectedFile) {
+      if (coverUrl) {
+        // Chosen from the gallery: already uploaded and watermarked
+        finalImageUrl = coverUrl;
+      } else if (selectedFile) {
         // Process Image (Watermark + Compress) before uploading
         const processedFile = await addWatermarkAndCompress(selectedFile);
         
@@ -317,20 +368,23 @@ export default function EditListingPage() {
             </label>
             <div 
               className={`
-                relative w-full h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center transition-all duration-300
+                relative w-full h-64 border-2 border-dashed rounded-2xl cursor-pointer flex flex-col items-center justify-center transition-all duration-300
                 ${dragActive ? "border-brand-gold bg-brand-gold/5 scale-[1.01]" : "border-gray-300 bg-gray-50 hover:bg-gray-100"}
-                ${selectedFile ? "border-solid border-green-500 bg-green-50/30" : ""}
+                ${selectedFile || coverUrl ? "border-solid border-green-500 bg-green-50/30" : ""}
               `}
               onDragEnter={handleDrag}
               onDragLeave={handleDrag}
               onDragOver={handleDrag}
               onDrop={handleDrop}
+              onClick={() => setPickerTarget("cover")}
             >
               <input 
                 type="file" 
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
+                ref={coverInputRef}
+                className="hidden"
                 accept="image/*"
                 onChange={handleChange}
+                onClick={(e) => e.stopPropagation()}
               />
               
               <div className="flex flex-col items-center w-full h-full p-4 relative">
@@ -338,13 +392,13 @@ export default function EditListingPage() {
                   {previewUrl && <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />}
                 </div>
                 <div className="relative z-10 flex flex-col items-center justify-center h-full text-brand-black bg-white/80 p-6 rounded-2xl backdrop-blur-sm shadow-sm border border-gray-100">
-                  {selectedFile ? (
+                  {selectedFile || coverUrl ? (
                     <>
                       <CheckCircle2 className="w-10 h-10 mb-2 text-green-600" />
                       <p className="text-lg font-medium text-brand-black mb-1">New file selected!</p>
                       <p className="text-sm text-gray-600 flex items-center font-medium">
                         <ImageIcon className="w-4 h-4 mr-2 text-brand-gold" />
-                        {selectedFile.name}
+                        {selectedFile ? selectedFile.name : "From gallery"}
                       </p>
                     </>
                   ) : (
@@ -564,18 +618,16 @@ export default function EditListingPage() {
                     <>
                       <img src={item.previewUrl} alt={`Preview ${index}`} className="absolute inset-0 w-full h-full object-cover rounded-xl" />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <label className="cursor-pointer bg-white text-brand-black p-2 rounded-full hover:scale-110 transition-transform">
+                        <button type="button" onClick={() => setPickerTarget(index)} className="cursor-pointer bg-white text-brand-black p-2 rounded-full hover:scale-110 transition-transform">
                           <ImageIcon className="w-5 h-5" />
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => handleGalleryFileChange(index, e)} />
-                        </label>
+                        </button>
                       </div>
                     </>
                   ) : (
-                    <label className="cursor-pointer flex flex-col items-center text-gray-400 hover:text-brand-gold w-full h-full justify-center">
+                    <button type="button" onClick={() => setPickerTarget(index)} className="cursor-pointer flex flex-col items-center text-gray-400 hover:text-brand-gold w-full h-full justify-center">
                       <UploadCloud className="w-6 h-6 mb-2" />
                       <span className="text-xs font-semibold">Image {index + 2}</span>
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => handleGalleryFileChange(index, e)} />
-                    </label>
+                    </button>
                   )}
                   {/* Delete Slot Button */}
                   <button 
@@ -593,6 +645,15 @@ export default function EditListingPage() {
                 </div>
               ))}
             </div>
+            <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleGalleryFileChange(galleryUploadIndex, e)} />
+            {pickerTarget !== null && (
+              <ImageSourcePicker
+                max={pickerTarget === "cover" ? 1 : galleryPickMax(pickerTarget)}
+                onClose={() => setPickerTarget(null)}
+                onComputer={handlePickFromComputer}
+                onGallery={handlePickFromGallery}
+              />
+            )}
           </div>
 
           <hr className="border-gray-100" />
