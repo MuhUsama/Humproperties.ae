@@ -9,6 +9,7 @@ import PropertyFilterBar, { FilterState } from "@/components/property/PropertyFi
 import { useSettings } from "@/context/SettingsContext";
 import FaqSection from "@/components/common/FaqSection";
 import { getFaqsByCategory } from "@/lib/faqData";
+import { isOfficeListing } from "@/lib/officeDetails";
 
 const ALL_CATEGORIES = {
   Residential: ["Apartment", "Studio", "Villa", "Townhouse", "Penthouse", "Duplex"],
@@ -339,14 +340,18 @@ function RentContent() {
                       </div>
                       
                       <div className="flex items-center gap-4 text-sm text-gray-600 mt-auto pt-4 border-t border-gray-100">
-                        <div className="flex items-center">
-                          <Bed className="w-4 h-4 mr-1.5 opacity-70" />
-                          <span>{prop.beds}</span>
-                        </div>
-                        <div className="flex items-center">
-                          <Bath className="w-4 h-4 mr-1.5 opacity-70" />
-                          <span>{prop.baths}</span>
-                        </div>
+                        {!isOfficeListing(prop) && (
+                          <>
+                            <div className="flex items-center">
+                              <Bed className="w-4 h-4 mr-1.5 opacity-70" />
+                              <span>{prop.beds}</span>
+                            </div>
+                            <div className="flex items-center">
+                              <Bath className="w-4 h-4 mr-1.5 opacity-70" />
+                              <span>{prop.baths}</span>
+                            </div>
+                          </>
+                        )}
                         <div className="flex items-center">
                           <Square className="w-4 h-4 mr-1.5 opacity-70" />
                           <span>{formatArea(prop.sqft)}</span>

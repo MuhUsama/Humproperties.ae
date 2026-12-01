@@ -7,6 +7,7 @@ import { MapPin, Bed, Bath, Square, ExternalLink, ArrowLeft } from "lucide-react
 import PropertyFilterBar, { FilterState } from "@/components/property/PropertyFilterBar";
 import { useSettings } from "@/context/SettingsContext";
 import { isBuyStatus } from "@/lib/listingStatus";
+import { isOfficeListing } from "@/lib/officeDetails";
 
 type ListingLike = { status?: string | null; city?: string | null };
 
@@ -224,14 +225,18 @@ export default function PropertyCategoryPage({ params }: { params: Promise<{ typ
                   </div>
 
                   <div className="bg-[#faf9f7] px-6 py-4 border-t border-gray-100 flex items-center justify-between text-gray-600 text-sm font-medium mt-auto">
-                    <div className="flex items-center">
-                      <Bed className="w-4 h-4 mr-1 text-brand-gold/70" /> {property.beds}
-                    </div>
-                    <div className="w-[1px] h-4 bg-gray-300"></div>
-                    <div className="flex items-center">
-                      <Bath className="w-4 h-4 mr-1 text-brand-gold/70" /> {property.baths}
-                    </div>
-                    <div className="w-[1px] h-4 bg-gray-300"></div>
+                    {!isOfficeListing(property) && (
+                      <>
+                        <div className="flex items-center">
+                          <Bed className="w-4 h-4 mr-1 text-brand-gold/70" /> {property.beds}
+                        </div>
+                        <div className="w-[1px] h-4 bg-gray-300"></div>
+                        <div className="flex items-center">
+                          <Bath className="w-4 h-4 mr-1 text-brand-gold/70" /> {property.baths}
+                        </div>
+                        <div className="w-[1px] h-4 bg-gray-300"></div>
+                      </>
+                    )}
                     <div className="flex items-center">
                       <Square className="w-4 h-4 mr-1 text-brand-gold/70" /> {formatArea(property.sqft)}
                     </div>

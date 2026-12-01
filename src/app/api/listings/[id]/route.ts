@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
 import { v2 as cloudinary } from "cloudinary";
 import { unitDetailsFromBody } from "@/lib/unitDetails";
+import { officeDetailsFromBody } from "@/lib/officeDetails";
 
 const prisma = new PrismaClient();
 
@@ -118,6 +119,7 @@ export async function PUT(request: Request, context: any) {
         specifications: Array.isArray(body.specifications) ? body.specifications : undefined,
         amenities: Array.isArray(body.amenities) ? body.amenities : undefined,
         ...unitDetailsFromBody(body, true),
+        ...officeDetailsFromBody(body, true),
         isVisible: body.isVisible !== undefined ? Boolean(body.isVisible) : undefined,
       }
     });

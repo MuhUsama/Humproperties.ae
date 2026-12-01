@@ -6,6 +6,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { MapPin, Bed, Bath, Square, ExternalLink } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { fadeInUp, staggerContainer } from "@/lib/animations";
+import { isOfficeListing } from "@/lib/officeDetails";
 
 const smoothScrollTo = (element: HTMLDivElement, target: number, duration: number) => {
   const start = element.scrollLeft;
@@ -257,14 +258,18 @@ const ListingsSection = memo(function ListingsSection() {
                 </div>
 
                 <div className="bg-[#faf9f7] px-4 sm:px-8 py-3 sm:py-5 border-t border-gray-100 flex items-center justify-between text-gray-600 text-xs sm:text-sm font-medium">
-                  <div className="flex items-center">
-                    <Bed className="w-4 h-4 mr-2 text-brand-gold/70" /> {property.beds} Beds
-                  </div>
-                  <div className="w-[1px] h-4 bg-gray-300"></div>
-                  <div className="flex items-center">
-                    <Bath className="w-4 h-4 mr-2 text-brand-gold/70" /> {property.baths} Baths
-                  </div>
-                  <div className="w-[1px] h-4 bg-gray-300"></div>
+                  {!isOfficeListing(property) && (
+                    <>
+                      <div className="flex items-center">
+                        <Bed className="w-4 h-4 mr-2 text-brand-gold/70" /> {property.beds} Beds
+                      </div>
+                      <div className="w-[1px] h-4 bg-gray-300"></div>
+                      <div className="flex items-center">
+                        <Bath className="w-4 h-4 mr-2 text-brand-gold/70" /> {property.baths} Baths
+                      </div>
+                      <div className="w-[1px] h-4 bg-gray-300"></div>
+                    </>
+                  )}
                   <div className="flex items-center">
                     <Square className="w-4 h-4 mr-2 text-brand-gold/70" /> {formatArea(property.sqft)}
                   </div>

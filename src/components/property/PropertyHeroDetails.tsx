@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef } from "react";
 import PhotoRing, { ringSpeedLevel } from "@/components/property/PhotoRing";
 import { useSettings } from "@/context/SettingsContext";
+import { isOfficeListing } from "@/lib/officeDetails";
 import { Bed, Bath, Square, MapPin, Share2, Check, ArrowLeft, Phone, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
 
 export type HeroOptionProps = {
@@ -16,6 +17,8 @@ export type HeroOptionProps = {
     baths: number;
     sqft: string;
     status?: string;
+    propertyType?: string | null;
+    category?: string | null;
   };
   galleryImages: string[];
   activeIndex: number;
@@ -101,9 +104,13 @@ export default function PropertyHeroDetails(p: HeroOptionProps) {
           <p className="flex items-center gap-1.5 text-gray-500 mb-6"><MapPin className="w-4 h-4 text-brand-gold" />{property.location}</p>
           <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-semibold">Price</p>
           <p className="text-3xl md:text-4xl font-serif text-brand-gold mb-6">{formatPrice(property.price)}</p>
-          <div className="grid grid-cols-3 gap-3 py-5 border-y border-gray-100 mb-6 text-center">
-            <div><Bed className="w-5 h-5 text-brand-gold mx-auto mb-1" /><p className="font-serif text-xl text-brand-black">{property.beds}</p><p className="text-[10px] uppercase tracking-wider text-gray-400">Beds</p></div>
-            <div><Bath className="w-5 h-5 text-brand-gold mx-auto mb-1" /><p className="font-serif text-xl text-brand-black">{property.baths}</p><p className="text-[10px] uppercase tracking-wider text-gray-400">Baths</p></div>
+          <div className={`grid ${isOfficeListing(property) ? "grid-cols-1" : "grid-cols-3"} gap-3 py-5 border-y border-gray-100 mb-6 text-center`}>
+            {!isOfficeListing(property) && (
+              <>
+                <div><Bed className="w-5 h-5 text-brand-gold mx-auto mb-1" /><p className="font-serif text-xl text-brand-black">{property.beds}</p><p className="text-[10px] uppercase tracking-wider text-gray-400">Beds</p></div>
+                <div><Bath className="w-5 h-5 text-brand-gold mx-auto mb-1" /><p className="font-serif text-xl text-brand-black">{property.baths}</p><p className="text-[10px] uppercase tracking-wider text-gray-400">Baths</p></div>
+              </>
+            )}
             <div><Square className="w-5 h-5 text-brand-gold mx-auto mb-1" /><p className="font-serif text-xl text-brand-black truncate">{formatArea(property.sqft)}</p><p className="text-[10px] uppercase tracking-wider text-gray-400">Area</p></div>
           </div>
           <a
