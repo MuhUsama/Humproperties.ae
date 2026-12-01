@@ -8,6 +8,8 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { UnitDetailsFields } from "@/components/admin/UnitDetailsFields";
 import { readUnitDetails, formatAedPrice } from "@/lib/unitDetails";
 import ProjectSelect from "@/components/admin/ProjectSelect";
+import { OfficeDetailsFields } from "@/components/admin/OfficeDetailsFields";
+import { isOfficeListing } from "@/lib/officeDetails";
 
 export default function EditListingPage() {
   const { id } = useParams();
@@ -140,8 +142,12 @@ export default function EditListingPage() {
     const price = (form.elements.namedItem("price") as HTMLInputElement).value;
     const city = (form.elements.namedItem("city") as HTMLSelectElement).value;
     const location = (form.elements.namedItem("location") as HTMLInputElement).value;
-    const beds = parseInt((form.elements.namedItem("beds") as HTMLInputElement).value);
-    const baths = parseInt((form.elements.namedItem("baths") as HTMLInputElement).value);
+    // Offices have no bedrooms or bathrooms; they use Property Status and Layout Terms instead
+    const isOffice = isOfficeListing({ propertyType, category });
+    const beds = isOffice ? 0 : parseInt((form.elements.namedItem("beds") as HTMLInputElement).value);
+    const baths = isOffice ? 0 : parseInt((form.elements.namedItem("baths") as HTMLInputElement).value);
+    const propertyStatus = isOffice ? (form.elements.namedItem("propertyStatus") as HTMLInputElement)?.value || null : null;
+    const layoutTerms = isOffice ? (form.elements.namedItem("layoutTerms") as HTMLInputElement)?.value || null : null;
     const sqft = (form.elements.namedItem("sqft") as HTMLInputElement).value;
     const directionLink = (form.elements.namedItem("directionLink") as HTMLInputElement)?.value || "";
     const unitDetails = readUnitDetails(form);
@@ -211,6 +217,8 @@ export default function EditListingPage() {
         location,
         beds,
         baths,
+        propertyStatus,
+        layoutTerms,
         sqft,
         directionLink,
         ...unitDetails,
@@ -439,31 +447,37 @@ export default function EditListingPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-brand-black uppercase tracking-wider">
-                Bedrooms
-              </label>
-              <input 
-                type="number" 
-                name="beds"
-                defaultValue={initialData.beds}
-                required
-                className="w-full px-5 py-4 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all placeholder:text-gray-400 font-medium"
-              />
-            </div>
+            {isOfficeListing({ propertyType, category }) ? (
+              <OfficeDetailsFields defaults={initialData} />
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-brand-black uppercase tracking-wider">
+                    Bedrooms
+                  </label>
+                  <input 
+                    type="number" 
+                    name="beds"
+                    defaultValue={initialData.beds}
+                    required
+                    className="w-full px-5 py-4 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all placeholder:text-gray-400 font-medium"
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-brand-black uppercase tracking-wider">
-                Bathrooms
-              </label>
-              <input 
-                type="number" 
-                name="baths"
-                defaultValue={initialData.baths}
-                required
-                className="w-full px-5 py-4 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all placeholder:text-gray-400 font-medium"
-              />
-            </div>
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-brand-black uppercase tracking-wider">
+                    Bathrooms
+                  </label>
+                  <input 
+                    type="number" 
+                    name="baths"
+                    defaultValue={initialData.baths}
+                    required
+                    className="w-full px-5 py-4 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all placeholder:text-gray-400 font-medium"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="space-y-2 md:col-span-2">
               <label className="block text-sm font-semibold text-brand-black uppercase tracking-wider">

@@ -19,6 +19,8 @@ interface PropertyHeroProps {
     image: string;
     status?: string;
     galleryImages?: string[];
+    propertyType?: string | null;
+    category?: string | null;
   };
 }
 

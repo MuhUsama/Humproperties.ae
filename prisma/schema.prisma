@@ -34,6 +34,8 @@ model Listing {
   view         String?
   internalArea String?
   externalArea String?
+  propertyStatus String?
+  layoutTerms  String?
   specifications Json?
   amenities    Json?
   isVisible    Boolean  @default(true)

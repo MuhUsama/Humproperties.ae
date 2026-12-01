@@ -7,6 +7,7 @@ import { fadeInUp, staggerContainer } from "@/lib/animations";
 import { useSettings } from "@/context/SettingsContext";
 import { UNIT_DETAIL_FIELDS, cleanUnitDetail } from "@/lib/unitDetails";
 import { isOffPlanStatus } from "@/lib/listingStatus";
+import { isOfficeListing, OFFICE_DETAIL_FIELDS } from "@/lib/officeDetails";
 
 interface PropertySpecsProps {
   property: {
@@ -27,6 +28,10 @@ interface PropertySpecsProps {
     view?: string | null;
     internalArea?: string | null;
     externalArea?: string | null;
+    propertyType?: string | null;
+    category?: string | null;
+    propertyStatus?: string | null;
+    layoutTerms?: string | null;
   };
 }
 
@@ -94,6 +99,12 @@ const PropertySpecs = memo(function PropertySpecs({ property }: PropertySpecsPro
     const isArea = key === "internalArea" || key === "externalArea";
     return [{ key, label: isArea ? label.replace(" (sq.ft)", "") : label, value: isArea ? formatArea(value) : value }];
   });
+  // Offices show Property Status and Layout Terms (when filled in) instead of bedrooms and bathrooms
+  const isOffice = isOfficeListing(property);
+  const officeDetails = OFFICE_DETAIL_FIELDS.flatMap(({ key, label }) => {
+    const value = cleanUnitDetail(property[key]);
+    return value ? [{ key, label, value }] : [];
+  });
   const amenitiesToDisplay = property.amenities && property.amenities.length > 0 && property.amenities[0].title.trim() !== "" ? property.amenities : detailedPrivileges;
 
   return (
@@ -120,14 +131,25 @@ const PropertySpecs = memo(function PropertySpecs({ property }: PropertySpecsPro
 
           {/* Key Metrics */}
           <motion.div variants={fadeInUp} className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="border-l-2 border-[#d4af37] pl-5 py-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Bedrooms</p>
-              <p className="text-2xl md:text-3xl font-serif text-[#101014]">{property.beds ?? 4}</p>
-            </div>
-            <div className="border-l-2 border-[#d4af37] pl-5 py-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Bathrooms</p>
-              <p className="text-2xl md:text-3xl font-serif text-[#101014]">{property.baths ?? 5}</p>
-            </div>
+            {isOffice ? (
+              officeDetails.map((item) => (
+                <div key={item.key} className="border-l-2 border-[#d4af37] pl-5 py-2">
+                  <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">{item.label}</p>
+                  <p className="text-2xl md:text-3xl font-serif text-[#101014]">{item.value}</p>
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="border-l-2 border-[#d4af37] pl-5 py-2">
+                  <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Bedrooms</p>
+                  <p className="text-2xl md:text-3xl font-serif text-[#101014]">{property.beds ?? 4}</p>
+                </div>
+                <div className="border-l-2 border-[#d4af37] pl-5 py-2">
+                  <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Bathrooms</p>
+                  <p className="text-2xl md:text-3xl font-serif text-[#101014]">{property.baths ?? 5}</p>
+                </div>
+              </>
+            )}
             <div className="border-l-2 border-[#d4af37] pl-5 py-2">
               <p className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">Total Area</p>
               <p className="text-2xl md:text-3xl font-serif text-[#101014]">{formatArea(property.sqft || "12,000")}</p>

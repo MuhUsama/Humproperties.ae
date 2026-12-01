@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { MapPin, Bed, Bath, Square } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
+import { isOfficeListing } from "@/lib/officeDetails";
 
 export type OffPlanDeveloper = {
   id: string;
@@ -78,14 +79,18 @@ export default function OffPlanListingCard({
         </div>
 
         <div className="flex items-center gap-4 text-sm text-gray-600 mt-auto pt-4 border-t border-gray-100">
-          <div className="flex items-center">
-            <Bed className="w-4 h-4 mr-1.5 opacity-70" />
-            <span>{property.beds}</span>
-          </div>
-          <div className="flex items-center">
-            <Bath className="w-4 h-4 mr-1.5 opacity-70" />
-            <span>{property.baths}</span>
-          </div>
+          {!isOfficeListing(property) && (
+            <>
+              <div className="flex items-center">
+                <Bed className="w-4 h-4 mr-1.5 opacity-70" />
+                <span>{property.beds}</span>
+              </div>
+              <div className="flex items-center">
+                <Bath className="w-4 h-4 mr-1.5 opacity-70" />
+                <span>{property.baths}</span>
+              </div>
+            </>
+          )}
           <div className="flex items-center">
             <Square className="w-4 h-4 mr-1.5 opacity-70" />
             <span>{formatArea(property.sqft)}</span>

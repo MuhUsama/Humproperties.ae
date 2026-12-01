@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
 import { unitDetailsFromBody } from "@/lib/unitDetails";
+import { officeDetailsFromBody } from "@/lib/officeDetails";
 
 const prisma = new PrismaClient();
 
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
         overview: body.overview || null,
         directionLink: body.directionLink || null,
         ...unitDetailsFromBody(body),
+        ...officeDetailsFromBody(body),
         specifications: body.specifications || [],
         amenities: body.amenities || [],
         isVisible: body.isVisible !== undefined ? Boolean(body.isVisible) : true,
