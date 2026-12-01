@@ -72,6 +72,28 @@ export default function AllListingsPage() {
     }
   };
 
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  // Copies the whole listing (saved hidden), then opens the copy's edit page
+  // so it can be changed and published.
+  const handleDuplicate = async (id: string) => {
+    if (duplicatingId) return;
+    setDuplicatingId(id);
+    try {
+      const res = await fetch(`/api/listings/${id}/duplicate`, { method: "POST" });
+      const data = await res.json();
+      if (data.success && data.data?.id) {
+        window.location.href = `/admin/edit-listing/${data.data.id}`;
+        return;
+      }
+      alert("Failed to duplicate listing: " + (data.error || "Unknown error"));
+    } catch (err) {
+      console.error("Duplicate error:", err);
+      alert("An error occurred while duplicating.");
+    }
+    setDuplicatingId(null);
+  };
+
   const handleEdit = (id: string) => {
     window.location.href = `/admin/edit-listing/${id}`;
   };
@@ -363,8 +385,8 @@ export default function AllListingsPage() {
                                 <ExternalLink className="w-4 h-4 mr-2 text-gray-400" />
                                 View on Site
                               </a>
-                              <button onClick={() => { alert("Duplicating..."); toggleDropdown(property.id); }} className="w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 text-left">
-                                Duplicate Listing
+                              <button onClick={() => { toggleDropdown(property.id); handleDuplicate(property.id); }} disabled={duplicatingId !== null} className="w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 text-left disabled:opacity-50">
+                                {duplicatingId === property.id ? "Duplicating..." : "Duplicate Listing"}
                               </button>
                               <button onClick={() => { alert("Marking as sold..."); toggleDropdown(property.id); }} className="w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 text-left border-t border-gray-100 mt-1 pt-1">
                                 Mark as Sold

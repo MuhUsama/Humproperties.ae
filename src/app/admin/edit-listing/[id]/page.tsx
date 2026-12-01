@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { UploadCloud, CheckCircle2, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { addWatermarkAndCompress } from "@/lib/imageProcessor";
@@ -17,6 +17,8 @@ export default function EditListingPage() {
   const [initialData, setInitialData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPublishing, setIsPublishing] = useState(false);
+  // Set by the "Save & Publish" button on a hidden listing (e.g. a fresh duplicate).
+  const publishOnSave = useRef(false);
 
   // Dynamic Fields State
   const [propertyType, setPropertyType] = useState("Residential");
@@ -37,7 +39,7 @@ export default function EditListingPage() {
   ]);
 
   useEffect(() => {
-    fetch(`/api/listings/${id}`)
+    fetch(`/api/listings/${id}?admin=true`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -219,6 +221,7 @@ export default function EditListingPage() {
         specifications: specifications.filter(s => s.title.trim() !== ""),
         amenities: amenities.filter(a => a.title.trim() !== ""),
         galleryImages: uploadedGalleryUrls,
+        ...(publishOnSave.current ? { isVisible: true } : {}),
       };
 
       const dbRes = await fetch(`/api/listings/${id}`, {
@@ -230,7 +233,7 @@ export default function EditListingPage() {
       const dbData = await dbRes.json();
       if (!dbData.success) throw new Error("Database save failed");
 
-      alert("Listing updated successfully!");
+      alert(publishOnSave.current ? "Listing saved and published!" : "Listing updated successfully!");
       window.location.href = "/admin/listings";
       
     } catch (err) {
@@ -253,6 +256,11 @@ export default function EditListingPage() {
         <p className="text-gray-500">
           Update the details of your property listing.
         </p>
+        {initialData.isVisible === false && (
+          <p className="mt-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+            This listing is hidden from the live site. Use &ldquo;Save &amp; Publish&rdquo; when it&rsquo;s ready to go live.
+          </p>
+        )}
       </div>
 
       <div className="bg-white rounded-3xl shadow-[0_15px_40px_-15px_rgba(0,0,0,0.05)] border border-gray-100 p-6 md:p-10">
@@ -689,13 +697,24 @@ export default function EditListingPage() {
             </div>
           </div>
 
-          <div className="pt-6">
+          <div className="pt-6 flex flex-col md:flex-row gap-3">
+            {initialData.isVisible === false && (
+              <button
+                type="submit"
+                disabled={isPublishing}
+                onClick={() => { publishOnSave.current = true; }}
+                className={`w-full md:w-auto px-8 py-4 bg-brand-gold text-white font-medium rounded-xl shadow-lg hover:-translate-y-0.5 transition-all focus:ring-2 focus:ring-brand-gold focus:ring-offset-2 ${isPublishing ? 'opacity-70 cursor-not-allowed' : ''}`}
+              >
+                {isPublishing && publishOnSave.current ? "Publishing..." : "Save & Publish"}
+              </button>
+            )}
             <button 
               type="submit" 
               disabled={isPublishing}
+              onClick={() => { publishOnSave.current = false; }}
               className={`w-full md:w-auto px-8 py-4 bg-brand-black text-white font-medium rounded-xl shadow-lg shadow-brand-black/20 hover:shadow-brand-black/30 hover:-translate-y-0.5 transition-all focus:ring-2 focus:ring-brand-gold focus:ring-offset-2 ${isPublishing ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
-              {isPublishing ? "Saving Changes..." : "Save Changes"}
+              {isPublishing && !publishOnSave.current ? "Saving Changes..." : initialData.isVisible === false ? "Save as Hidden" : "Save Changes"}
             </button>
           </div>
 
