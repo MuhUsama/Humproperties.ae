@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { parseAedAmount } from "@/lib/price";
+import { formatInTypedUnit, hasShortFormUnit, parseAedAmount } from "@/lib/price";
 
 type Currency = "AED" | "USD" | "EUR";
 type AreaUnit = "SQFT" | "SQM";
@@ -87,10 +87,13 @@ export const SettingsProvider = ({ children, siteInfo = {} }: { children: ReactN
       symbol = "€";
     }
 
-    // Format with commas and appropriate symbol
-    const formatted = new Intl.NumberFormat("en-US", {
-      maximumFractionDigits: 0,
-    }).format(convertedPrice);
+    // Format with commas and appropriate symbol. A price typed as
+    // "6.5 Million" or "6.5M" is shown in that same wording.
+    const formatted = typeof priceInAED === "string" && hasShortFormUnit(priceInAED)
+      ? formatInTypedUnit(convertedPrice, priceInAED)
+      : new Intl.NumberFormat("en-US", {
+          maximumFractionDigits: 0,
+        }).format(convertedPrice);
 
     return currency === "AED" ? `${formatted} AED` : `${symbol}${formatted}`;
   };

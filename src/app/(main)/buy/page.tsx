@@ -11,6 +11,7 @@ import { isBuyStatus, isOffPlanStatus } from "@/lib/listingStatus";
 import FaqSection from "@/components/common/FaqSection";
 import { getFaqsByCategory } from "@/lib/faqData";
 import { isOfficeListing } from "@/lib/officeDetails";
+import { parseAedAmount } from "@/lib/price";
 
 const ALL_CATEGORIES = {
   Residential: ["Apartment", "Studio", "Villa", "Townhouse", "Penthouse", "Duplex"],
@@ -134,7 +135,7 @@ function BuyContent() {
 
     // Price Filter
     if (filters.priceRange !== "Any Price" && prop.price) {
-      const numPrice = parseInt(prop.price.replace(/[^\d]/g, ''), 10);
+      const numPrice = parseAedAmount(prop.price) ?? NaN;
       if (filters.priceRange === "Under 10M AED" && numPrice >= 10000000) return false;
       if (filters.priceRange === "10M - 25M AED" && (numPrice < 10000000 || numPrice > 25000000)) return false;
       if (filters.priceRange === "25M - 50M AED" && (numPrice < 25000000 || numPrice > 50000000)) return false;
