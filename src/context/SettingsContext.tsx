@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { parseAedAmount } from "@/lib/price";
 
 type Currency = "AED" | "USD" | "EUR";
 type AreaUnit = "SQFT" | "SQM";
@@ -70,12 +71,10 @@ export const SettingsProvider = ({ children, siteInfo = {} }: { children: ReactN
   const formatPrice = (priceInAED: string | number | undefined | null) => {
     if (!priceInAED) return "Price Upon Request";
     
-    // Extract numerical value from string if needed (e.g. "1,500,000 AED")
-    let numericPrice = typeof priceInAED === "string" 
-      ? parseFloat(priceInAED.replace(/[^\d.]/g, "")) 
-      : priceInAED;
+    // Extract numerical value from string if needed (e.g. "1,500,000 AED" or "AED 6.5M")
+    const numericPrice = parseAedAmount(priceInAED);
 
-    if (isNaN(numericPrice)) return String(priceInAED);
+    if (numericPrice === null) return String(priceInAED);
 
     let convertedPrice = numericPrice;
     let symbol = "AED";
