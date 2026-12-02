@@ -1,3 +1,5 @@
+import { hasShortFormUnit, parseAedAmount } from "./price";
+
 // Optional per-unit fields matching the developer availability sheets
 // (Unit No., Floor, Unit Type, Sub-Type / Location, View, Internal / External Area).
 // Any field left empty is stored as null and hidden on the public site.
@@ -43,10 +45,15 @@ export function unitDetailsFromBody(body: Record<string, unknown> | null | undef
 }
 
 // Formats a price typed in the admin form, keeping decimals from being glued
-// onto the integer part (e.g. "1,749,837.87" -> "AED 1,749,838").
+// onto the integer part (e.g. "1,749,837.87" -> "AED 1,749,838"). A price typed
+// with a word like "Million" or "M" keeps its wording ("6.5 Million" -> "AED 6.5 Million").
 export function formatAedPrice(price: string): string {
-  const numeric = Number(price.replace(/[^\d.]/g, ""));
-  if (price.replace(/[^\d]/g, "") && Number.isFinite(numeric)) {
+  const typed = price.trim();
+  if (hasShortFormUnit(typed)) {
+    return /^aed\b/i.test(typed) ? typed.replace(/^aed\s*/i, "AED ") : `AED ${typed}`;
+  }
+  const numeric = parseAedAmount(price);
+  if (numeric !== null) {
     return `AED ${Math.round(numeric).toLocaleString()}`;
   }
   return price.toUpperCase().startsWith("AED") ? price : `AED ${price}`;

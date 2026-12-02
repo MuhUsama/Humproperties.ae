@@ -8,6 +8,7 @@ import PropertyFilterBar, { FilterState } from "@/components/property/PropertyFi
 import { useSettings } from "@/context/SettingsContext";
 import { isBuyStatus } from "@/lib/listingStatus";
 import { isOfficeListing } from "@/lib/officeDetails";
+import { parseAedAmount } from "@/lib/price";
 
 type ListingLike = { status?: string | null; city?: string | null };
 
@@ -143,7 +144,7 @@ export default function PropertyCategoryPage({ params }: { params: Promise<{ typ
 
             // Price Filter
             if (filters.priceRange !== "Any Price" && prop.price) {
-              const numPrice = parseInt(prop.price.replace(/[^\d]/g, ''), 10);
+              const numPrice = parseAedAmount(prop.price) ?? NaN;
               if (filters.priceRange === "Under 10M AED" && numPrice >= 10000000) return false;
               if (filters.priceRange === "10M - 25M AED" && (numPrice < 10000000 || numPrice > 25000000)) return false;
               if (filters.priceRange === "Above 25M AED" && numPrice <= 25000000) return false;
